@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.record
+
+import "porta_types.noqeri"
+
+// Record is intentionally an observation API. The caller supplies values
+// captured by the test runner/stand-ins; Porta never executes legacy code with
+// ambient authority and never invents a missing result.
+export function porta_record_options_valid(options: *PortaRecorderOptions): bool {
+    if options == null { return false }
+    if options.pinClock == false && options.pinSeed == false && options.fromTests == false { return false }
+    return options.httpStandIn || options.smtpStandIn || options.dbDump || options.fromTests
+}
+
+export function porta_record_begin(fixture: *PortaFixture, caseId: []u8, options: *PortaRecorderOptions): isize {
+    if fixture == null || !porta_record_options_valid(options) { return -1 as isize }
+    porta_fixture_init(fixture)
+    let copied: isize = porta_copy(slice(fixture.caseId), caseId)
+    if copied < 0 as isize { return -2 as isize }
+    fixture.caseIdLen = copied as usize
+    return 0 as isize
+}
+
+export function porta_record_pin_clock(fixture: *PortaFixture, clock: u64): isize {
+    if fixture == null { return -1 as isize }
+    fixture.pinnedClock = clock
+    fixture.hasPinnedClock = true
+    return 0 as isize
+}
+
+export function porta_record_pin_seed(fixture: *PortaFixture, seed: u64): isize {
+    if fixture == null { return -1 as isize }
+    fixture.pinnedSeed = seed
+    fixture.hasPinnedSeed = true
+    return 0 as isize
+}
+
+export function porta_record_return(fixture: *PortaFixture, value: []u8): isize {
+    if fixture == null { return -1 as isize }
+    let copied: isize = porta_copy(slice(fixture.returnValue), value)
+    if copied < 0 as isize { return -2 as isize }
+    fixture.returnLen = copied as usize
+    return 0 as isize
+}
+
+export function porta_record_error(fixture: *PortaFixture, errorValue: []u8): isize {
+    if fixture == null { return -1 as isize }
+    let copied: isize = porta_copy(slice(fixture.thrownError), errorValue)
+    if copied < 0 as isize { return -2 as isize }
+    fixture.thrownLen = copied as usize
+    return 0 as isize
+}
+
+export function porta_record_output(fixture: *PortaFixture, stdoutValue: []u8, stderrValue: []u8): isize {
+    if fixture == null { return -1 as isize }
+    let stdoutCopied: isize = porta_copy(slice(fixture.stdout), stdoutValue)
+    let stderrCopied: isize = porta_copy(slice(fixture.stderr), stderrValue)
+    if stdoutCopied < 0 as isize || stderrCopied < 0 as isize { return -2 as isize }
+    fixture.stdoutLen = stdoutCopied as usize
+    fixture.stderrLen = stderrCopied as usize
+    return 0 as isize
+}
+
+export function porta_record_effects(fixture: *PortaFixture, effects: []u8): isize {
+    if fixture == null { return -1 as isize }
+    let copied: isize = porta_copy(slice(fixture.effects), effects)
+    if copied < 0 as isize { return -2 as isize }
+    fixture.effectsLen = copied as usize
+    return 0 as isize
+}
+
+export function porta_record_db_dump(fixture: *PortaFixture, dump: []u8): isize {
+    if fixture == null { return -1 as isize }
+    let copied: isize = porta_copy(slice(fixture.dbDump), dump)
+    if copied < 0 as isize { return -2 as isize }
+    fixture.dbDumpLen = copied as usize
+    return 0 as isize
+}
+
+export function porta_record_complete(fixture: *PortaFixture, options: *PortaRecorderOptions): bool {
+    if fixture == null || !porta_record_options_valid(options) { return false }
+    if options.pinClock && !fixture.hasPinnedClock { return false }
+    if options.pinSeed && !fixture.hasPinnedSeed { return false }
+    if options.dbDump && fixture.dbDumpLen == 0 as usize { return false }
+    return fixture.caseIdLen > 0 as usize && fixture.inputLen <= len(fixture.input)
+}
+
+export function porta_record_input(fixture: *PortaFixture, input: []u8): isize {
+    if fixture == null { return -1 as isize }
+    let copied: isize = porta_copy(slice(fixture.input), input)
+    if copied < 0 as isize { return -2 as isize }
+    fixture.inputLen = copied as usize
+    return 0 as isize
+}

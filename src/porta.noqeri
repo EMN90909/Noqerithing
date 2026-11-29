@@ -1,6 +1,21 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Porta is the bounded, deterministic migration core for Noqerithing.
+// The package deliberately uses caller-owned fixed buffers: no hidden runtime,
+// allocation, subprocess, network, or filesystem authority is required here.
 module noqeri.porta
 
-export function portaSourceValid(bytes: usize): bool { return bytes > 0 as usize && bytes <= 9437184 as usize }
-export function portaMigrationPhaseValid(phase: int): bool { return phase >= 0 && phase <= 4 }
+import "porta_types.noqeri"
+import "porta_nqon.noqeri"
+import "porta_bridge.noqeri"
+import "porta_record.noqeri"
+import "porta_front_door.noqeri"
+import "porta_gate.noqeri"
+import "porta_mcp.noqeri"
+import "porta_cli.noqeri"
+
+export function portaSourceValid(bytes: usize): bool { return bytes > 0 as usize && bytes <= porta_source_max() }
+export function portaMigrationPhaseValid(phase: int): bool { return phase >= porta_state_legacy() && phase <= porta_state_live() }
 export function portaNeedsReview(unsafeCount: usize): bool { return unsafeCount > 0 as usize }
+
+export function porta_version(): u32 { return 2 as u32 }
+export function porta_name(): [u8; 15] { return [110,111,113,101,114,105,116,104,105,110,103,47,112,111,114] }

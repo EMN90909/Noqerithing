@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.nqon
+
+import "porta_types.noqeri"
+
+// Canonical NQON v1 is a little-endian, length-delimited record stream:
+// magic[4] = NQON, version[1], kind[1], count[4], then fields in the fixed
+// order below. It is intentionally not a host-language serialization format.
+// A decoder rejects truncation, oversized lengths, unknown versions, and
+// trailing bytes so fixtures are reproducible and safe to diff.
+
+export function porta_nqon_kind_manifest(): u8 { return 1 as u8 }
+export function porta_nqon_kind_fixture(): u8 { return 2 as u8 }
+
+function write_u8(out: []u8, cursor: *usize, value: u8): bool {
+    let at: usize = *cursor
+    if at >= len(out) { return false }
+    out[at] = value
+    *cursor = at + 1 as usize
+    return true
+}
+
+function write_u32(out: []u8, cursor: *usize, value: u32): bool {
+    let at: usize = *cursor
+    if at + 4 as usize > len(out) { return false }
+    let remaining: u32 = value
+    out[at] = (remaining % 256 as u32) as u8
+    out[at + 1 as usize] = ((remaining / 256 as u32) % 256 as u32) as u8
+    out[at + 2 as usize] = ((remaining / 65536 as u32) % 256 as u32) as u8
+    out[at + 3 as usize] = ((remaining / 16777216 as u32) % 256 as u32) as u8
+    *cursor = at + 4 as usize
+    return true
+}
+
+function write_u64(out: []u8, cursor: *usize, value: u64): bool {
+    let at: usize = *cursor
+    if at + 8 as usize > len(out) { return false }
+    let low: u32 = (value % 4294967296 as u64) as u32
+    let high: u32 = (value / 4294967296 as u64) as u32
+    if !write_u32(out, cursor, low) { return false }
+    return write_u32(out, cursor, high)
+}
+
+function write_used(out: []u8, cursor: *usize, value: []u8, used: usize): bool {
+    if used > len(value) { return false }
+    if !write_u32(out, cursor, used as u32) { return false }
+    let index: usize = 0 as usize
+    while index < used {
+        let at: usize = *cursor
+        if at >= len(out) { return false }
+        out[at] = value[index]
+        *cursor = at + 1 as usize
+        index = index + 1 as usize
+    }
+    return true
+}
+
+function write_magic(out: []u8, cursor: *usize, kind: u8, count: u32): bool {
+    let magic: [u8; 4] = [78,81,79,78]
+    if !write_used(out, cursor, slice(magic), 4 as usize) { return false }
+    if !write_u8(out, cursor, 1 as u8) { return false }
+    if !write_u8(out, cursor, kind) { return false }
+    return write_u32(out, cursor, count)
+}
+
+function read_u8(input: []u8, cursor: *usize, out: *u8): bool {
+    let at: usize = *cursor
+    if at >= len(input) { return false }
+    *out = input[at]
+    *cursor = at + 1 as usize
+    return true
+}
+
+function read_u32(input: []u8, cursor: *usize, out: *u32): bool {
+    let at: usize = *cursor
+    if at + 4 as usize > len(input) { return false }
+    *out = input[at] as u32 + (input[at + 1 as usize] as u32 * 256 as u32) +
+        (input[at + 2 as usize] as u32 * 65536 as u32) +
+        (input[at + 3 as usize] as u32 * 16777216 as u32)
+    *cursor = at + 4 as usize
+    return true
+}
+
+function read_u64(input: []u8, cursor: *usize, out: *u64): bool {
+    let low: u32 = 0 as u32
+    let high: u32 = 0 as u32
+    if !read_u32(input, cursor, &low) || !read_u32(input, cursor, &high) { return false }
+    *out = low as u64 + (high as u64 * 4294967296 as u64)
+    return true
+}
+
+function read_used(input: []u8, cursor: *usize, destination: []u8, outLen: *usize): bool {
+    let used: u32 = 0 as u32
+    if !read_u32(input, cursor, &used) { return false }
+    if used as usize > len(destination) { return false }
+    let index: usize = 0 as usize
+    while index < used as usize {
+        let at: usize = *cursor
+        if at >= len(input) { return false }
+        destination[index] = input[at]
+        *cursor = at + 1 as usize
+        index = index + 1 as usize
+    }
+    *outLen = used as usize
+    return true
+}
+
+function read_header(input: []u8, cursor: *usize, expectedKind: u8, count: *u32): bool {
+    if len(input) < 10 as usize { return false }
+    if input[0] != 78 as u8 || input[1] != 81 as u8 || input[2] != 79 as u8 || input[3] != 78 as u8 { return false }
+    if input[4] != 1 as u8 || input[5] != expectedKind { return false }
+    *cursor = 6 as usize
+    return read_u32(input, cursor, count)
+}
+
+function write_unit(out: []u8, cursor: *usize, unit: *PortaUnit): bool {
+    if !write_used(out, cursor, slice(unit.id), unit.idLen) ||
+       !write_used(out, cursor, slice(unit.source), unit.sourceLen) ||
+       !write_used(out, cursor, slice(unit.target), unit.targetLen) { return false }
+    if !write_u8(out, cursor, unit.state) || !write_u8(out, cursor, unit.killSwitch as u8) { return false }
+    if !write_u32(out, cursor, unit.caseCount) || !write_u32(out, cursor, unit.parityCases) ||
+       !write_u32(out, cursor, unit.diffCount) || !write_u32(out, cursor, unit.borrowViolations) ||
+       !write_u32(out, cursor, unit.boundsViolations) || !write_u32(out, cursor, unit.uafViolations) ||
+       !write_u32(out, cursor, unit.unauthorizedUnsafe) || !write_u32(out, cursor, unit.todoStubs) ||
+       !write_u32(out, cursor, unit.hardcodedAnswers) { return false }
+    return true
+}
+
+function read_unit(input: []u8, cursor: *usize, unit: *PortaUnit): bool {
+    if !read_used(input, cursor, slice(unit.id), &unit.idLen) ||
+       !read_used(input, cursor, slice(unit.source), &unit.sourceLen) ||
+       !read_used(input, cursor, slice(unit.target), &unit.targetLen) { return false }
+    let kill: u8 = 0 as u8
+    if !read_u8(input, cursor, &unit.state) || !read_u8(input, cursor, &kill) { return false }
+    if kill > 1 as u8 { return false }
+    unit.killSwitch = kill == 1 as u8
+    if !read_u32(input, cursor, &unit.caseCount) || !read_u32(input, cursor, &unit.parityCases) ||
+       !read_u32(input, cursor, &unit.diffCount) || !read_u32(input, cursor, &unit.borrowViolations) ||
+       !read_u32(input, cursor, &unit.boundsViolations) || !read_u32(input, cursor, &unit.uafViolations) ||
+       !read_u32(input, cursor, &unit.unauthorizedUnsafe) || !read_u32(input, cursor, &unit.todoStubs) ||
+       !read_u32(input, cursor, &unit.hardcodedAnswers) { return false }
+    return unit.state >= porta_state_legacy() as u8 && unit.state <= porta_state_live() as u8
+}
+
+export function porta_nqon_encode_manifest(manifest: *PortaManifest, out: []u8): isize {
+    if manifest == null || manifest.unitCount > porta_manifest_capacity() { return -1 as isize }
+    let cursor: usize = 0 as usize
+    if !write_magic(out, &cursor, porta_nqon_kind_manifest(), manifest.unitCount as u32) { return -2 as isize }
+    let index: usize = 0 as usize
+    while index < manifest.unitCount {
+        if !write_unit(out, &cursor, &manifest.units[index]) { return -2 as isize }
+        index = index + 1 as usize
+    }
+    return cursor as isize
+}
+
+export function porta_nqon_decode_manifest(input: []u8, manifest: *PortaManifest): isize {
+    if manifest == null { return -1 as isize }
+    let cursor: usize = 0 as usize
+    let count: u32 = 0 as u32
+    if !read_header(input, &cursor, porta_nqon_kind_manifest(), &count) || count as usize > porta_manifest_capacity() { return -2 as isize }
+    porta_manifest_init(manifest)
+    manifest.unitCount = count as usize
+    let index: usize = 0 as usize
+    while index < manifest.unitCount {
+        if !read_unit(input, &cursor, &manifest.units[index]) { return -3 as isize }
+        index = index + 1 as usize
+    }
+    if cursor != len(input) { return -4 as isize }
+    return cursor as isize
+}
+
+function write_fixture(out: []u8, cursor: *usize, fixture: *PortaFixture): bool {
+    if !write_used(out, cursor, slice(fixture.caseId), fixture.caseIdLen) ||
+       !write_used(out, cursor, slice(fixture.input), fixture.inputLen) ||
+       !write_used(out, cursor, slice(fixture.returnValue), fixture.returnLen) ||
+       !write_used(out, cursor, slice(fixture.thrownError), fixture.thrownLen) ||
+       !write_used(out, cursor, slice(fixture.stdout), fixture.stdoutLen) ||
+       !write_used(out, cursor, slice(fixture.stderr), fixture.stderrLen) ||
+       !write_used(out, cursor, slice(fixture.effects), fixture.effectsLen) ||
+       !write_used(out, cursor, slice(fixture.dbDump), fixture.dbDumpLen) { return false }
+    if !write_u64(out, cursor, fixture.pinnedClock) || !write_u64(out, cursor, fixture.pinnedSeed) { return false }
+    if !write_u8(out, cursor, fixture.hasPinnedClock as u8) || !write_u8(out, cursor, fixture.hasPinnedSeed as u8) { return false }
+    return true
+}
+
+function read_fixture(input: []u8, cursor: *usize, fixture: *PortaFixture): bool {
+    porta_fixture_init(fixture)
+    if !read_used(input, cursor, slice(fixture.caseId), &fixture.caseIdLen) ||
+       !read_used(input, cursor, slice(fixture.input), &fixture.inputLen) ||
+       !read_used(input, cursor, slice(fixture.returnValue), &fixture.returnLen) ||
+       !read_used(input, cursor, slice(fixture.thrownError), &fixture.thrownLen) ||
+       !read_used(input, cursor, slice(fixture.stdout), &fixture.stdoutLen) ||
+       !read_used(input, cursor, slice(fixture.stderr), &fixture.stderrLen) ||
+       !read_used(input, cursor, slice(fixture.effects), &fixture.effectsLen) ||
+       !read_used(input, cursor, slice(fixture.dbDump), &fixture.dbDumpLen) { return false }
+    let clockFlag: u8 = 0 as u8
+    let seedFlag: u8 = 0 as u8
+    if !read_u64(input, cursor, &fixture.pinnedClock) || !read_u64(input, cursor, &fixture.pinnedSeed) ||
+       !read_u8(input, cursor, &clockFlag) || !read_u8(input, cursor, &seedFlag) { return false }
+    if clockFlag > 1 as u8 || seedFlag > 1 as u8 { return false }
+    fixture.hasPinnedClock = clockFlag == 1 as u8
+    fixture.hasPinnedSeed = seedFlag == 1 as u8
+    return true
+}
+
+export function porta_nqon_encode_fixture(fixture: *PortaFixture, out: []u8): isize {
+    if fixture == null { return -1 as isize }
+    let cursor: usize = 0 as usize
+    if !write_magic(out, &cursor, porta_nqon_kind_fixture(), 1 as u32) || !write_fixture(out, &cursor, fixture) { return -2 as isize }
+    return cursor as isize
+}
+
+export function porta_nqon_decode_fixture(input: []u8, fixture: *PortaFixture): isize {
+    if fixture == null { return -1 as isize }
+    let cursor: usize = 0 as usize
+    let count: u32 = 0 as u32
+    if !read_header(input, &cursor, porta_nqon_kind_fixture(), &count) || count != 1 as u32 { return -2 as isize }
+    if !read_fixture(input, &cursor, fixture) || cursor != len(input) { return -3 as isize }
+    return cursor as isize
+}

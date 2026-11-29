@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.front_door
+
+import "porta_types.noqeri"
+
+export function porta_route_legacy(): u8 { return 0 as u8 }
+export function porta_route_noqeri(): u8 { return 1 as u8 }
+export function porta_route_shadow_compare(): u8 { return 2 as u8 }
+export function porta_route_fallback(): u8 { return 3 as u8 }
+
+export function porta_front_door_set_shadow(frontDoor: *PortaFrontDoor, enabled: bool): isize {
+    if frontDoor == null { return -1 as isize }
+    frontDoor.shadowEnabled = enabled
+    return 0 as isize
+}
+
+export function porta_front_door_set_fallback(frontDoor: *PortaFrontDoor, enabled: bool): isize {
+    if frontDoor == null { return -1 as isize }
+    frontDoor.fallbackEnabled = enabled
+    return 0 as isize
+}
+
+export function porta_front_door_promote(frontDoor: *PortaFrontDoor, unit: *PortaUnit): isize {
+    if frontDoor == null || unit == null { return -1 as isize }
+    if unit.state != porta_state_shadow() as u8 || unit.killSwitch { return -2 as isize }
+    if frontDoor.shadowUnits == 0 as u32 { return -3 as isize }
+    unit.state = porta_state_live() as u8
+    frontDoor.shadowUnits = frontDoor.shadowUnits - 1 as u32
+    frontDoor.liveUnits = frontDoor.liveUnits + 1 as u32
+    return 0 as isize
+}
+
+export function porta_front_door_shadow(unit: *PortaUnit, frontDoor: *PortaFrontDoor): isize {
+    if unit == null || frontDoor == null { return -1 as isize }
+    if unit.state != porta_state_legacy() as u8 || !frontDoor.shadowEnabled { return -2 as isize }
+    unit.state = porta_state_shadow() as u8
+    unit.killSwitch = true
+    frontDoor.shadowUnits = frontDoor.shadowUnits + 1 as u32
+    return 0 as isize
+}
+
+export function porta_front_door_route(unit: *PortaUnit, frontDoor: *PortaFrontDoor, parityPassed: bool): u8 {
+    if unit == null || frontDoor == null { return porta_route_legacy() }
+    if unit.state == porta_state_live() as u8 && !unit.killSwitch {
+        frontDoor.noqeriCalls = frontDoor.noqeriCalls + 1 as u64
+        return porta_route_noqeri()
+    }
+    if unit.state == porta_state_shadow() as u8 && frontDoor.shadowEnabled {
+        frontDoor.legacyCalls = frontDoor.legacyCalls + 1 as u64
+        if parityPassed { return porta_route_shadow_compare() }
+        if frontDoor.fallbackEnabled {
+            frontDoor.fallbackCalls = frontDoor.fallbackCalls + 1 as u64
+            return porta_route_fallback()
+        }
+    }
+    frontDoor.legacyCalls = frontDoor.legacyCalls + 1 as u64
+    return porta_route_legacy()
+}
+
+export function porta_front_door_kill(unit: *PortaUnit): isize {
+    if unit == null { return -1 as isize }
+    unit.killSwitch = true
+    if unit.state == porta_state_live() as u8 { unit.state = porta_state_shadow() as u8 }
+    return 0 as isize
+}
+
+export function porta_front_door_lift(frontDoor: *PortaFrontDoor): bool {
+    if frontDoor == null || frontDoor.fallbackCalls != 0 as u64 { return false }
+    frontDoor.fallbackEnabled = false
+    frontDoor.shadowEnabled = false
+    return true
+}
