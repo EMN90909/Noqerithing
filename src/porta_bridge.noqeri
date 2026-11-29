@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.bridge
+
+import "porta_types.noqeri"
+
+export function porta_bridge_language_valid(language: u8): bool {
+    return language >= porta_language_python() && language <= porta_language_zig()
+}
+
+export function porta_bridge_spec_init(spec: *PortaBridgeSpec, language: u8): void {
+    spec.language = language
+    spec.artifactLen = 0 as usize
+    spec.symbolLen = 0 as usize
+    spec.maxInput = 4194304 as u32
+    spec.maxOutput = 4194304 as u32
+}
+
+export function porta_bridge_spec_valid(spec: *PortaBridgeSpec): bool {
+    if spec == null || !porta_bridge_language_valid(spec.language) { return false }
+    if spec.artifactLen == 0 as usize || spec.artifactLen > len(spec.artifact) { return false }
+    if spec.symbolLen == 0 as usize || spec.symbolLen > len(spec.symbol) { return false }
+    if spec.maxInput == 0 as u32 || spec.maxOutput == 0 as u32 { return false }
+    return true
+}
+
+// The generated adapters all implement this exact lifecycle:
+// NQON input -> exported NqonSlice C ABI -> NQON output -> noqeri_free(ptr,len).
+// Keeping the policy in one function prevents one host adapter from silently
+// using a different ABI or forgetting deterministic release.
+export function porta_bridge_abi_valid(inputLen: u32, outputLen: u32, spec: *PortaBridgeSpec): bool {
+    if !porta_bridge_spec_valid(spec) { return false }
+    return inputLen <= spec.maxInput && outputLen <= spec.maxOutput
+}
+
+export function porta_bridge_template_id(language: u8): u8 {
+    if !porta_bridge_language_valid(language) { return 0 as u8 }
+    return language
+}
+
+export function porta_bridge_requires_koffi(language: u8): bool {
+    return language == porta_language_typescript() || language == porta_language_react()
+}
+
+export function porta_bridge_requires_ctypes(language: u8): bool {
+    return language == porta_language_python()
+}
+
+export function porta_bridge_requires_cgo(language: u8): bool {
+    return language == porta_language_golang()
+}
+
+export function porta_bridge_requires_native_ffi(language: u8): bool {
+    return language == porta_language_rust() || language == porta_language_zig()
+}

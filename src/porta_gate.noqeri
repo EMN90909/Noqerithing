@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.gate
+
+import "porta_types.noqeri"
+
+export function porta_gate_reason_none(): u8 { return 0 as u8 }
+export function porta_gate_reason_manifest(): u8 { return 1 as u8 }
+export function porta_gate_reason_parity(): u8 { return 2 as u8 }
+export function porta_gate_reason_mini_miri(): u8 { return 3 as u8 }
+export function porta_gate_reason_static(): u8 { return 4 as u8 }
+
+export function porta_gate_manifest_valid(manifest: *PortaManifest): bool {
+    if manifest == null || manifest.unitCount == 0 as usize || manifest.unitCount > porta_manifest_capacity() { return false }
+    let index: usize = 0 as usize
+    while index < manifest.unitCount {
+        let unit: *PortaUnit = &manifest.units[index]
+        if unit.idLen == 0 as usize || unit.sourceLen == 0 as usize || unit.targetLen == 0 as usize { return false }
+        if unit.idLen > len(unit.id) || unit.sourceLen > len(unit.source) || unit.targetLen > len(unit.target) { return false }
+        if unit.state > porta_state_live() as u8 { return false }
+        index = index + 1 as usize
+    }
+    return true
+}
+
+export function porta_gate_parity_valid(manifest: *PortaManifest): bool {
+    if !porta_gate_manifest_valid(manifest) { return false }
+    let index: usize = 0 as usize
+    while index < manifest.unitCount {
+        let unit: *PortaUnit = &manifest.units[index]
+        if unit.caseCount == 0 as u32 || unit.parityCases != unit.caseCount || unit.diffCount != 0 as u32 { return false }
+        index = index + 1 as usize
+    }
+    return true
+}
+
+export function porta_gate_mini_miri_valid(manifest: *PortaManifest): bool {
+    if !porta_gate_manifest_valid(manifest) { return false }
+    let index: usize = 0 as usize
+    while index < manifest.unitCount {
+        let unit: *PortaUnit = &manifest.units[index]
+        if unit.borrowViolations != 0 as u32 || unit.boundsViolations != 0 as u32 || unit.uafViolations != 0 as u32 { return false }
+        index = index + 1 as usize
+    }
+    return true
+}
+
+export function porta_gate_static_valid(manifest: *PortaManifest): bool {
+    if !porta_gate_manifest_valid(manifest) { return false }
+    let index: usize = 0 as usize
+    while index < manifest.unitCount {
+        let unit: *PortaUnit = &manifest.units[index]
+        if unit.unauthorizedUnsafe != 0 as u32 || unit.todoStubs != 0 as u32 || unit.hardcodedAnswers != 0 as u32 { return false }
+        index = index + 1 as usize
+    }
+    return true
+}
+
+export function porta_gate_analyze(manifest: *PortaManifest, result: *PortaGateResult): bool {
+    if result == null { return false }
+    porta_gate_init(result)
+    result.manifestValid = porta_gate_manifest_valid(manifest)
+    result.parityValid = porta_gate_parity_valid(manifest)
+    result.miniMiriValid = porta_gate_mini_miri_valid(manifest)
+    result.staticValid = porta_gate_static_valid(manifest)
+    if !result.manifestValid { result.reason = porta_gate_reason_manifest() }
+    else if !result.parityValid { result.reason = porta_gate_reason_parity() }
+    else if !result.miniMiriValid { result.reason = porta_gate_reason_mini_miri() }
+    else if !result.staticValid { result.reason = porta_gate_reason_static() }
+    else { result.reason = porta_gate_reason_none() }
+    result.enableAllowed = result.manifestValid && result.parityValid && result.miniMiriValid && result.staticValid
+    return result.enableAllowed
+}
+
+export function porta_gate_enable(manifest: *PortaManifest, result: *PortaGateResult): isize {
+    if !porta_gate_analyze(manifest, result) { return -1 as isize }
+    let index: usize = 0 as usize
+    while index < manifest.unitCount {
+        manifest.units[index].killSwitch = false
+        manifest.units[index].state = porta_state_live() as u8
+        index = index + 1 as usize
+    }
+    return 0 as isize
+}
+
+export function porta_gate_update_metrics(unit: *PortaUnit, metrics: *PortaMetrics): void {
+    if unit == null || metrics == null { return }
+    metrics.recordedCases = metrics.recordedCases + unit.caseCount
+    metrics.passedCases = metrics.passedCases + unit.parityCases
+    metrics.diffCases = metrics.diffCases + unit.diffCount
+    metrics.borrowViolations = metrics.borrowViolations + unit.borrowViolations
+    metrics.boundsViolations = metrics.boundsViolations + unit.boundsViolations
+    metrics.uafViolations = metrics.uafViolations + unit.uafViolations
+    metrics.unauthorizedUnsafe = metrics.unauthorizedUnsafe + unit.unauthorizedUnsafe
+    metrics.todoStubs = metrics.todoStubs + unit.todoStubs
+    metrics.hardcodedAnswers = metrics.hardcodedAnswers + unit.hardcodedAnswers
+}

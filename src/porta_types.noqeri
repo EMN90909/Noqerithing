@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.types
+
+// All records are bounded and serializable. Callers own the storage and pass
+// slices into the codec/recorder APIs; this keeps Porta usable in a checked
+// native binary and makes resource limits explicit to agents.
+record PortaUnit {
+    id: [u8; 96]
+    idLen: usize
+    source: [u8; 256]
+    sourceLen: usize
+    target: [u8; 256]
+    targetLen: usize
+    state: u8
+    killSwitch: bool
+    caseCount: u32
+    parityCases: u32
+    diffCount: u32
+    borrowViolations: u32
+    boundsViolations: u32
+    uafViolations: u32
+    unauthorizedUnsafe: u32
+    todoStubs: u32
+    hardcodedAnswers: u32
+}
+
+record PortaManifest {
+    unitCount: usize
+    units: [PortaUnit; 64]
+}
+
+record PortaFixture {
+    caseId: [u8; 96]
+    caseIdLen: usize
+    input: [u8; 4096]
+    inputLen: usize
+    returnValue: [u8; 4096]
+    returnLen: usize
+    thrownError: [u8; 2048]
+    thrownLen: usize
+    stdout: [u8; 2048]
+    stdoutLen: usize
+    stderr: [u8; 2048]
+    stderrLen: usize
+    effects: [u8; 4096]
+    effectsLen: usize
+    dbDump: [u8; 4096]
+    dbDumpLen: usize
+    pinnedClock: u64
+    pinnedSeed: u64
+    hasPinnedClock: bool
+    hasPinnedSeed: bool
+}
+
+record PortaRecorderOptions {
+    fromTests: bool
+    pinClock: bool
+    pinSeed: bool
+    httpStandIn: bool
+    smtpStandIn: bool
+    dbDump: bool
+}
+
+record PortaMetrics {
+    recordedCases: u32
+    passedCases: u32
+    diffCases: u32
+    borrowViolations: u32
+    boundsViolations: u32
+    uafViolations: u32
+    unauthorizedUnsafe: u32
+    todoStubs: u32
+    hardcodedAnswers: u32
+}
+
+record PortaBridgeSpec {
+    language: u8
+    artifact: [u8; 256]
+    artifactLen: usize
+    symbol: [u8; 96]
+    symbolLen: usize
+    maxInput: u32
+    maxOutput: u32
+}
+
+record PortaFrontDoor {
+    shadowEnabled: bool
+    fallbackEnabled: bool
+    liveUnits: u32
+    shadowUnits: u32
+    legacyCalls: u64
+    noqeriCalls: u64
+    fallbackCalls: u64
+}
+
+record PortaGateResult {
+    manifestValid: bool
+    parityValid: bool
+    miniMiriValid: bool
+    staticValid: bool
+    enableAllowed: bool
+    reason: u8
+}
+
+export function porta_source_max(): usize { return 9437184 as usize }
+export function porta_manifest_capacity(): usize { return 64 as usize }
+export function porta_fixture_capacity(): usize { return 4096 as usize }
+
+export function porta_state_legacy(): int { return 0 }
+export function porta_state_shadow(): int { return 1 }
+export function porta_state_live(): int { return 2 }
+
+export function porta_language_python(): u8 { return 1 as u8 }
+export function porta_language_typescript(): u8 { return 2 as u8 }
+export function porta_language_react(): u8 { return 3 as u8 }
+export function porta_language_rust(): u8 { return 4 as u8 }
+export function porta_language_golang(): u8 { return 5 as u8 }
+export function porta_language_zig(): u8 { return 6 as u8 }
+
+export function porta_unit_init(unit: *PortaUnit): void {
+    unit.idLen = 0 as usize
+    unit.sourceLen = 0 as usize
+    unit.targetLen = 0 as usize
+    unit.state = porta_state_legacy() as u8
+    unit.killSwitch = true
+    unit.caseCount = 0 as u32
+    unit.parityCases = 0 as u32
+    unit.diffCount = 0 as u32
+    unit.borrowViolations = 0 as u32
+    unit.boundsViolations = 0 as u32
+    unit.uafViolations = 0 as u32
+    unit.unauthorizedUnsafe = 0 as u32
+    unit.todoStubs = 0 as u32
+    unit.hardcodedAnswers = 0 as u32
+}
+
+export function porta_manifest_init(manifest: *PortaManifest): void {
+    manifest.unitCount = 0 as usize
+    let index: usize = 0 as usize
+    while index < porta_manifest_capacity() {
+        porta_unit_init(&manifest.units[index])
+        index = index + 1 as usize
+    }
+}
+
+export function porta_fixture_init(fixture: *PortaFixture): void {
+    fixture.caseIdLen = 0 as usize
+    fixture.inputLen = 0 as usize
+    fixture.returnLen = 0 as usize
+    fixture.thrownLen = 0 as usize
+    fixture.stdoutLen = 0 as usize
+    fixture.stderrLen = 0 as usize
+    fixture.effectsLen = 0 as usize
+    fixture.dbDumpLen = 0 as usize
+    fixture.pinnedClock = 0 as u64
+    fixture.pinnedSeed = 0 as u64
+    fixture.hasPinnedClock = false
+    fixture.hasPinnedSeed = false
+}
+
+export function porta_metrics_init(metrics: *PortaMetrics): void {
+    metrics.recordedCases = 0 as u32
+    metrics.passedCases = 0 as u32
+    metrics.diffCases = 0 as u32
+    metrics.borrowViolations = 0 as u32
+    metrics.boundsViolations = 0 as u32
+    metrics.uafViolations = 0 as u32
+    metrics.unauthorizedUnsafe = 0 as u32
+    metrics.todoStubs = 0 as u32
+    metrics.hardcodedAnswers = 0 as u32
+}
+
+export function porta_front_door_init(frontDoor: *PortaFrontDoor): void {
+    frontDoor.shadowEnabled = true
+    frontDoor.fallbackEnabled = true
+    frontDoor.liveUnits = 0 as u32
+    frontDoor.shadowUnits = 0 as u32
+    frontDoor.legacyCalls = 0 as u64
+    frontDoor.noqeriCalls = 0 as u64
+    frontDoor.fallbackCalls = 0 as u64
+}
+
+export function porta_gate_init(result: *PortaGateResult): void {
+    result.manifestValid = false
+    result.parityValid = false
+    result.miniMiriValid = false
+    result.staticValid = false
+    result.enableAllowed = false
+    result.reason = 0 as u8
+}
+
+export function porta_copy(destination: []u8, source: []u8): isize {
+    if len(source) > len(destination) { return -1 as isize }
+    let index: usize = 0 as usize
+    while index < len(source) {
+        destination[index] = source[index]
+        index = index + 1 as usize
+    }
+    return len(source) as isize
+}
+
+export function porta_equal(left: []u8, right: []u8): bool {
+    if len(left) != len(right) { return false }
+    let index: usize = 0 as usize
+    while index < len(left) {
+        if left[index] != right[index] { return false }
+        index = index + 1 as usize
+    }
+    return true
+}
+
+export function porta_count_violations(metrics: *PortaMetrics): u32 {
+    return metrics.borrowViolations + metrics.boundsViolations + metrics.uafViolations
+}

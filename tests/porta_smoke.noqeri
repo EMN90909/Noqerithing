@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+import "../src/porta.noqeri"
+
+function smoke(): int {
+    if !portaSourceValid(1 as usize) { return 1 }
+    if portaSourceValid(9437185 as usize) { return 2 }
+    if !portaMigrationPhaseValid(0) || !portaMigrationPhaseValid(2) { return 3 }
+    if portaMigrationPhaseValid(4) { return 4 }
+    if !portaNeedsReview(1 as usize) || portaNeedsReview(0 as usize) { return 5 }
+    return 0
+}
+
+if smoke() == 0 { print("PORTA_SMOKE_PASS") } else { print("PORTA_SMOKE_FAIL") }

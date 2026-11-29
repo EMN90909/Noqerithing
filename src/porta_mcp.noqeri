@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.mcp
+
+import "porta_types.noqeri"
+import "porta_gate.noqeri"
+
+export function porta_mcp_analyze(): u8 { return 1 as u8 }
+export function porta_mcp_record(): u8 { return 2 as u8 }
+export function porta_mcp_bridge(): u8 { return 3 as u8 }
+export function porta_mcp_gate(): u8 { return 4 as u8 }
+export function porta_mcp_enable(): u8 { return 5 as u8 }
+
+export function porta_mcp_operation_valid(operation: u8): bool {
+    return operation >= porta_mcp_analyze() && operation <= porta_mcp_enable()
+}
+
+// This is the deterministic core used by both `porta mcp` and a thin MCP
+// transport. Transport code supplies the operation and receives only status;
+// no MCP request is allowed to bypass the same gate used by the CLI.
+export function porta_mcp_dispatch(operation: u8, manifest: *PortaManifest, result: *PortaGateResult): isize {
+    if !porta_mcp_operation_valid(operation) || result == null { return -1 as isize }
+    if operation == porta_mcp_analyze() || operation == porta_mcp_gate() {
+        if porta_gate_analyze(manifest, result) { return 0 as isize }
+        return -2 as isize
+    }
+    if operation == porta_mcp_enable() {
+        return porta_gate_enable(manifest, result)
+    }
+    // record and bridge are capability checks at this layer. The actual
+    // recorder/adapter receives its bounded payload through its own API.
+    porta_gate_init(result)
+    result.manifestValid = manifest != null
+    result.enableAllowed = result.manifestValid
+    return 0 as isize
+}
+
+export function porta_mcp_tool_name(operation: u8): u8 {
+    if !porta_mcp_operation_valid(operation) { return 0 as u8 }
+    return operation
+}

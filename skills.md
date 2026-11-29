@@ -1,0 +1,92 @@
+# Noqerithing Porta skills for AI agents
+
+Use this file when an agent is asked to migrate an existing project into
+Noqeri. Porta is a controlled migration loop, not a source-to-source rename.
+Preserve behavior first; improve architecture only after parity is proven.
+
+## Supported source projects
+
+`python`, `typescript`, `javascript`, `react`, `rust`, `golang`, and `zig`.
+Normalize `javascript` to the TypeScript bridge policy, and normalize `react`
+to TypeScript plus the React adapter.
+
+## Required agent loop
+
+1. Inspect the repository. Identify application entry points, public functions,
+   tests, I/O, clocks, randomness, HTTP/SMTP calls, database boundaries,
+   generated code, and deployment commands. Do not edit until the inventory is
+   recorded.
+2. Split the system into target units. A unit must have a stable ID, legacy
+   source path, Noqeri target path, lifecycle state, kill switch, and recorded
+   case count. Prefer one endpoint, job, command, or pure function per unit.
+3. Run `porta analyze` and commit the resulting manifest as `porta.nqon`.
+4. Run `porta record --from-tests`. Pin time and RNG for any test that uses
+   them. Replace HTTP, SMTP, and external services with local stand-ins. Dump
+   database state before and after a case when persistence is involved.
+5. Port one unit at a time to Noqeri. Use explicit buffer capacities at the
+   boundary. Keep unsafe blocks out of generated code; if an unsafe block is
+   unavoidable, stop and report it for review.
+6. Generate the bridge for the original language. It must serialize input to
+   NQON, call `NqonSlice`, deserialize the output, and release the returned
+   pointer with `noqeri_free(ptr, len)` even when decoding fails.
+7. Run shadow traffic through the Noqeri front-door. Compare return values,
+   thrown errors, stdout/stderr, effects, and database snapshots. A mismatch is
+   a diff, not a warning.
+8. Run `porta gate`. Do not call `enable` unless all recorded cases pass and
+   all security counters are zero.
+9. Promote a verified unit from `shadow` to `live` while leaving the kill
+   switch available. Monitor fallback calls. Only `lift` after fallback is
+   observed at zero.
+10. Repeat until the legacy runtime is removed. Update the manifest and tests
+    in the same change as every promotion.
+
+## Non-negotiable verification gate
+
+Enable is blocked unless all three conditions are true:
+
+* 100% NQON differential parity: recorded cases equal, with zero diffs.
+* Mini-Miri checked IR: zero borrow, bounds, and use-after-free violations.
+* Static policy: zero unauthorized unsafe blocks, TODO stubs, and hard-coded
+  test answers.
+
+Never turn a failed check into a pass by deleting a fixture, lowering a test
+threshold, weakening the decoder, or changing the legacy expected value.
+
+## Bridge rules
+
+* Python: `ctypes.CDLL`, `NqonSlice`, `try/finally`, `noqeri_free`.
+* TypeScript/JavaScript: `koffi`, `try/finally`, `noqeri_free`.
+* React: use the TypeScript bridge in an event/action boundary, never during
+  render, and surface a typed error instead of silently falling back.
+* Go: cgo declarations, `defer noqeri_free`, and copy returned bytes before the
+  C allocation is released.
+* Rust: `extern "C"` declarations, a bounded slice, and an RAII guard that
+  releases the returned allocation.
+* Zig: `@cImport`, bounded slices, and `defer noqeri_free`.
+
+## MCP tool contract
+
+Expose the same five operations over CLI and MCP: `analyze`, `record`,
+`bridge`, `gate`, and `enable`. MCP handlers must call
+`porta_mcp_dispatch`; they must not implement a second gate. Return structured
+status and the gate reason. Never expose arbitrary shell execution as part of
+Porta.
+
+## Agent handoff format
+
+At the end of a migration step report:
+
+```text
+unit: <stable-id>
+state: legacy | shadow | live
+recorded_cases: <n>
+passed_cases: <n>
+diffs: <n>
+borrow_bounds_uaf: <b>/<b>/<u>
+unsafe_todo_hardcoded: <u>/<t>/<h>
+fallback_calls: <n>
+next_action: <one concrete action>
+```
+
+If any value is unknown, write `unknown` and stop promotion. Do not claim a
+production-ready migration from source inspection alone.
