@@ -18,4 +18,3 @@ export function portaMigrationPhaseValid(phase: int): bool { return phase >= por
 export function portaNeedsReview(unsafeCount: usize): bool { return unsafeCount > 0 as usize }
 
 export function porta_version(): u32 { return 2 as u32 }
-export function porta_name(): [u8; 15] { return [110,111,113,101,114,105,116,104,105,110,103,47,112,111,114] }

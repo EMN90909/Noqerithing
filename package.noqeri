@@ -1,5 +1,5 @@
 package {
-    name: "noqerithing/porta"
+    name: "noqeri/porta"
     version: "0.2.0"
     edition: "2026"
     entry: "src/porta.noqeri"
