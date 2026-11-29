@@ -12,6 +12,11 @@ import "porta_types.noqeri"
 export function porta_nqon_kind_manifest(): u8 { return 1 as u8 }
 export function porta_nqon_kind_fixture(): u8 { return 2 as u8 }
 
+function bool_byte(value: bool): u8 {
+    if value { return 1 as u8 }
+    return 0 as u8
+}
+
 function write_u8(out: []u8, cursor: *usize, value: u8): bool {
     let at: usize = *cursor
     if at >= len(out) { return false }
@@ -56,8 +61,8 @@ function write_used(out: []u8, cursor: *usize, value: []u8, used: usize): bool {
 }
 
 function write_magic(out: []u8, cursor: *usize, kind: u8, count: u32): bool {
-    let magic: [u8; 4] = [78,81,79,78]
-    if !write_used(out, cursor, slice(magic), 4 as usize) { return false }
+    if !write_u8(out, cursor, 78 as u8) || !write_u8(out, cursor, 81 as u8) ||
+       !write_u8(out, cursor, 79 as u8) || !write_u8(out, cursor, 78 as u8) { return false }
     if !write_u8(out, cursor, 1 as u8) { return false }
     if !write_u8(out, cursor, kind) { return false }
     return write_u32(out, cursor, count)
@@ -117,7 +122,7 @@ function write_unit(out: []u8, cursor: *usize, unit: *PortaUnit): bool {
     if !write_used(out, cursor, slice(unit.id), unit.idLen) ||
        !write_used(out, cursor, slice(unit.source), unit.sourceLen) ||
        !write_used(out, cursor, slice(unit.target), unit.targetLen) { return false }
-    if !write_u8(out, cursor, unit.state) || !write_u8(out, cursor, unit.killSwitch as u8) { return false }
+    if !write_u8(out, cursor, unit.state) || !write_u8(out, cursor, bool_byte(unit.killSwitch)) { return false }
     if !write_u32(out, cursor, unit.caseCount) || !write_u32(out, cursor, unit.parityCases) ||
        !write_u32(out, cursor, unit.diffCount) || !write_u32(out, cursor, unit.borrowViolations) ||
        !write_u32(out, cursor, unit.boundsViolations) || !write_u32(out, cursor, unit.uafViolations) ||
@@ -180,7 +185,7 @@ function write_fixture(out: []u8, cursor: *usize, fixture: *PortaFixture): bool 
        !write_used(out, cursor, slice(fixture.effects), fixture.effectsLen) ||
        !write_used(out, cursor, slice(fixture.dbDump), fixture.dbDumpLen) { return false }
     if !write_u64(out, cursor, fixture.pinnedClock) || !write_u64(out, cursor, fixture.pinnedSeed) { return false }
-    if !write_u8(out, cursor, fixture.hasPinnedClock as u8) || !write_u8(out, cursor, fixture.hasPinnedSeed as u8) { return false }
+    if !write_u8(out, cursor, bool_byte(fixture.hasPinnedClock)) || !write_u8(out, cursor, bool_byte(fixture.hasPinnedSeed)) { return false }
     return true
 }
 
