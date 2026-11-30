@@ -16,28 +16,33 @@ to TypeScript plus the React adapter.
    tests, I/O, clocks, randomness, HTTP/SMTP calls, database boundaries,
    generated code, and deployment commands. Do not edit until the inventory is
    recorded.
-2. Split the system into target units. A unit must have a stable ID, legacy
+2. Run the bounded source analyzer over each candidate file. Record the source
+   byte count, function/entry-point inventory, unsupported dynamic execution,
+   unsafe, TODO, and hard-coded-answer findings. Analysis is evidence, not a
+   claim that the file has been migrated.
+3. Split the system into target units. A unit must have a stable ID, legacy
    source path, Noqeri target path, lifecycle state, kill switch, and recorded
    case count. Prefer one endpoint, job, command, or pure function per unit.
-3. Run `porta analyze` and commit the resulting manifest as `porta.nqon`.
-4. Run `porta record --from-tests`. Pin time and RNG for any test that uses
+4. Run `porta analyze` and commit the resulting manifest as `porta.nqon`.
+5. Run `porta record --from-tests`. Pin time and RNG for any test that uses
    them. Replace HTTP, SMTP, and external services with local stand-ins. Dump
    database state before and after a case when persistence is involved.
-5. Port one unit at a time to Noqeri. Use explicit buffer capacities at the
+6. Port one unit at a time to Noqeri. Use explicit buffer capacities at the
    boundary. Keep unsafe blocks out of generated code; if an unsafe block is
    unavoidable, stop and report it for review.
-6. Generate the bridge for the original language. It must serialize input to
+7. Generate the bridge for the original language. It must serialize input to
    NQON, call `NqonSlice`, deserialize the output, and release the returned
    pointer with `noqeri_free(ptr, len)` even when decoding fails.
-7. Run shadow traffic through the Noqeri front-door. Compare return values,
-   thrown errors, stdout/stderr, effects, and database snapshots. A mismatch is
-   a diff, not a warning.
-8. Run `porta gate`. Do not call `enable` unless all recorded cases pass and
+8. Run shadow traffic through the Noqeri front-door. Compare return values,
+   thrown errors, stdout/stderr, effects, database snapshots, and pinned clock/
+   seed values. A mismatch is a diff, not a warning.
+9. Run `porta gate`. Do not call `enable` unless all recorded cases pass and
    all security counters are zero.
-9. Promote a verified unit from `shadow` to `live` while leaving the kill
+10. Promote a verified unit from `shadow` to `live` while leaving the kill
    switch available. Monitor fallback calls. Only `lift` after fallback is
    observed at zero.
-10. Repeat until the legacy runtime is removed. Update the manifest and tests
+11. Run `porta lift` only when every target unit is live and fallback calls are
+   zero. Repeat until the legacy runtime is removed. Update the manifest and tests
     in the same change as every promotion.
 
 ## Non-negotiable verification gate
@@ -51,6 +56,13 @@ Enable is blocked unless all three conditions are true:
 
 Never turn a failed check into a pass by deleting a fixture, lowering a test
 threshold, weakening the decoder, or changing the legacy expected value.
+
+## Completion standard
+
+Porta is complete for a project only when every target unit has recorded
+fixtures, a generated bridge, a passing differential gate, a passing Noqeri
+checked-IR run, and an observed live period with zero fallback calls. A green
+analyzer or a single smoke test is never sufficient.
 
 ## Bridge rules
 
@@ -71,6 +83,9 @@ Expose the same five operations over CLI and MCP: `analyze`, `record`,
 `porta_mcp_dispatch`; they must not implement a second gate. Return structured
 status and the gate reason. Never expose arbitrary shell execution as part of
 Porta.
+
+`lift` is a separate guarded lifecycle action. It requires a front-door handle,
+all units live, and zero observed fallbacks; a manifest-only request must fail.
 
 ## Agent handoff format
 

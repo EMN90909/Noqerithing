@@ -17,6 +17,7 @@ func CallPorta(input []byte) []byte {
 	if len(input) != 0 { ptr = (*C.uint8_t)(unsafe.Pointer(&input[0])) }
 	result := C.NqonSlice(ptr, C.size_t(len(input)))
 	defer C.noqeri_free(result.ptr, result.len)
+	if result.len != 0 && result.ptr == nil { panic("invalid Noqeri NQON slice") }
 	if result.len == 0 { return []byte{} }
 	return C.GoBytes(unsafe.Pointer(result.ptr), C.int(result.len))
 }

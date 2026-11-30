@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.lift
+
+import "porta_types.noqeri"
+import "porta_front_door.noqeri"
+
+export function porta_lift_check(frontDoor: *PortaFrontDoor, manifest: *PortaManifest, result: *PortaLiftResult): bool {
+    if result == null { return false }
+    porta_lift_init(result)
+    if frontDoor == null || manifest == null { result.blockedReason = 1 as u8; return false }
+    result.fallbackCalls = frontDoor.fallbackCalls
+    result.liveUnits = frontDoor.liveUnits
+    if frontDoor.fallbackCalls != 0 as u64 { result.blockedReason = 2 as u8; return false }
+    if frontDoor.liveUnits != manifest.unitCount as u32 { result.blockedReason = 3 as u8; return false }
+    result.ready = true
+    return true
+}
+
+export function porta_lift_execute(frontDoor: *PortaFrontDoor, manifest: *PortaManifest, result: *PortaLiftResult): bool {
+    if !porta_lift_check(frontDoor, manifest, result) { return false }
+    result.lifted = porta_front_door_lift(frontDoor)
+    return result.lifted
+}

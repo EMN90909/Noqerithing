@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+import "../src/porta_types.noqeri"
+import "../src/porta_analyze.noqeri"
+import "../src/porta_record.noqeri"
+import "../src/porta_diff.noqeri"
+import "../src/porta_gate.noqeri"
+import "../src/porta_front_door.noqeri"
+import "../src/porta_lift.noqeri"
+
+function completeSmoke(): int {
+    let clean: [u8; 1] = [120 as u8]
+    let analysis: PortaAnalysis
+    if !porta_analyze_source(slice(clean), &analysis) || !porta_analysis_policy_clean(&analysis) { return 1 }
+
+    let unsafeSource: [u8; 6] = [117 as u8,110 as u8,115 as u8,97 as u8,102 as u8,101 as u8]
+    if !porta_analyze_source(slice(unsafeSource), &analysis) || porta_analysis_policy_clean(&analysis) { return 2 }
+
+    let options: PortaRecorderOptions
+    options.fromTests = true
+    options.pinClock = true
+    options.pinSeed = true
+    options.httpStandIn = true
+    options.smtpStandIn = false
+    options.dbDump = false
+    let caseId: [u8; 4] = [116 as u8,101 as u8,115 as u8,116 as u8]
+    let request: [u8; 1] = [105 as u8]
+    let value: [u8; 2] = [111 as u8,107 as u8]
+    let changed: [u8; 3] = [110 as u8,111 as u8,107 as u8]
+    let expected: PortaFixture
+    let actual: PortaFixture
+    if porta_record_begin(&expected, slice(caseId), &options) != 0 as isize { return 3 }
+    if porta_record_input(&expected, slice(request)) != 0 as isize || porta_record_return(&expected, slice(value)) != 0 as isize { return 4 }
+    if porta_record_pin_clock(&expected, 1 as u64) != 0 as isize || porta_record_pin_seed(&expected, 2 as u64) != 0 as isize { return 5 }
+    if !porta_record_complete(&expected, &options) { return 6 }
+    if porta_record_begin(&actual, slice(caseId), &options) != 0 as isize { return 7 }
+    if porta_record_input(&actual, slice(request)) != 0 as isize || porta_record_return(&actual, slice(value)) != 0 as isize { return 8 }
+    if porta_record_pin_clock(&actual, 1 as u64) != 0 as isize || porta_record_pin_seed(&actual, 2 as u64) != 0 as isize { return 9 }
+    if !porta_record_complete(&actual, &options) { return 10 }
+    let diff: PortaDiffResult
+    if !porta_diff_fixtures(&expected, &actual, &diff) || diff.mismatchCount != 0 as u32 { return 11 }
+    if porta_record_return(&actual, slice(changed)) != 0 as isize { return 12 }
+    if porta_diff_fixtures(&expected, &actual, &diff) || diff.mismatchCount == 0 as u32 { return 13 }
+
+    let manifest: PortaManifest
+    porta_manifest_init(&manifest)
+    manifest.unitCount = 1 as usize
+    let unit: *PortaUnit = &manifest.units[0 as usize]
+    unit.idLen = 1 as usize
+    unit.sourceLen = 1 as usize
+    unit.targetLen = 1 as usize
+    unit.caseCount = 1 as u32
+    unit.parityCases = 1 as u32
+
+    let gate: PortaGateResult
+    if !porta_gate_analyze(&manifest, &gate) { return 14 }
+    let frontDoor: PortaFrontDoor
+    porta_front_door_init(&frontDoor)
+    if porta_front_door_shadow(unit, &frontDoor) != 0 as isize { return 15 }
+    if porta_front_door_route(unit, &frontDoor, true) != porta_route_shadow_compare() { return 16 }
+    if porta_front_door_promote(&frontDoor, unit) != 0 as isize { return 17 }
+    if porta_front_door_route(unit, &frontDoor, true) != porta_route_noqeri() { return 18 }
+    let lift: PortaLiftResult
+    if !porta_lift_execute(&frontDoor, &manifest, &lift) || !lift.lifted { return 19 }
+    return 0
+}
+
+if completeSmoke() == 0 { print("PORTA_COMPLETE_PASS") } else { print("PORTA_COMPLETE_FAIL") }

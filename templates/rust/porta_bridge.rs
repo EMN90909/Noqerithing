@@ -6,10 +6,18 @@ extern "C" {
     fn noqeri_free(ptr: *const u8, len: usize);
 }
 
+struct OwnedNqon { ptr: *const u8, len: usize }
+
+impl Drop for OwnedNqon {
+    fn drop(&mut self) {
+        unsafe { noqeri_free(self.ptr, self.len) }
+    }
+}
+
 pub fn call_porta(input: &[u8]) -> Vec<u8> {
-    let result = unsafe { NqonSlice(input.as_ptr(), input.len()) };
-    if result.len != 0 && result.ptr.is_null() { panic!("invalid Noqeri NQON slice") }
-    let output = if result.len == 0 { Vec::new() } else { unsafe { std::slice::from_raw_parts(result.ptr, result.len).to_vec() } };
-    unsafe { noqeri_free(result.ptr, result.len) };
-    output
+    let slice = unsafe { NqonSlice(input.as_ptr(), input.len()) };
+    if slice.len != 0 && slice.ptr.is_null() { panic!("invalid Noqeri NQON slice") }
+    let owned = OwnedNqon { ptr: slice.ptr, len: slice.len };
+    if owned.len == 0 { return Vec::new() }
+    unsafe { std::slice::from_raw_parts(owned.ptr, owned.len).to_vec() }
 }
