@@ -9,9 +9,10 @@ export function porta_mcp_record(): u8 { return 2 as u8 }
 export function porta_mcp_bridge(): u8 { return 3 as u8 }
 export function porta_mcp_gate(): u8 { return 4 as u8 }
 export function porta_mcp_enable(): u8 { return 5 as u8 }
+export function porta_mcp_lift(): u8 { return 6 as u8 }
 
 export function porta_mcp_operation_valid(operation: u8): bool {
-    return operation >= porta_mcp_analyze() && operation <= porta_mcp_enable()
+    return operation >= porta_mcp_analyze() && operation <= porta_mcp_lift()
 }
 
 // This is the deterministic core used by both `porta mcp` and a thin MCP
@@ -25,6 +26,16 @@ export function porta_mcp_dispatch(operation: u8, manifest: *PortaManifest, resu
     }
     if operation == porta_mcp_enable() {
         return porta_gate_enable(manifest, result)
+    }
+    if operation == porta_mcp_lift() {
+        // The transport must supply a front-door handle to execute lift. This
+        // status keeps MCP from pretending that a manifest-only request lifted
+        // production traffic.
+        porta_gate_init(result)
+        result.manifestValid = porta_gate_manifest_valid(manifest)
+        result.enableAllowed = false
+        result.reason = porta_gate_reason_manifest()
+        return -3 as isize
     }
     // record and bridge are capability checks at this layer. The actual
     // recorder/adapter receives its bounded payload through its own API.

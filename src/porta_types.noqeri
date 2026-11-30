@@ -102,6 +102,42 @@ record PortaGateResult {
     reason: u8
 }
 
+// Bounded output from the source inventory pass. The analyzer never executes
+// legacy code: it only classifies bytes supplied by the caller.
+record PortaAnalysis {
+    sourceBytes: u32
+    targetUnits: u32
+    functionCount: u32
+    entryPointCount: u32
+    unsupportedCount: u32
+    unauthorizedUnsafe: u32
+    todoStubs: u32
+    hardcodedAnswers: u32
+    deterministic: bool
+    valid: bool
+}
+
+record PortaDiffResult {
+    equal: bool
+    inputMismatch: bool
+    returnMismatch: bool
+    errorMismatch: bool
+    outputMismatch: bool
+    effectsMismatch: bool
+    dbDumpMismatch: bool
+    clockMismatch: bool
+    seedMismatch: bool
+    mismatchCount: u32
+}
+
+record PortaLiftResult {
+    ready: bool
+    lifted: bool
+    fallbackCalls: u64
+    liveUnits: u32
+    blockedReason: u8
+}
+
 export function porta_source_max(): usize { return 9437184 as usize }
 export function porta_manifest_capacity(): usize { return 64 as usize }
 export function porta_fixture_capacity(): usize { return 4096 as usize }
@@ -116,6 +152,46 @@ export function porta_language_react(): u8 { return 3 as u8 }
 export function porta_language_rust(): u8 { return 4 as u8 }
 export function porta_language_golang(): u8 { return 5 as u8 }
 export function porta_language_zig(): u8 { return 6 as u8 }
+
+export function porta_analysis_reason_none(): u8 { return 0 as u8 }
+export function porta_analysis_reason_empty(): u8 { return 1 as u8 }
+export function porta_analysis_reason_unsafe(): u8 { return 2 as u8 }
+export function porta_analysis_reason_todo(): u8 { return 3 as u8 }
+export function porta_analysis_reason_hardcoded(): u8 { return 4 as u8 }
+
+export function porta_analysis_init(result: *PortaAnalysis): void {
+    result.sourceBytes = 0 as u32
+    result.targetUnits = 0 as u32
+    result.functionCount = 0 as u32
+    result.entryPointCount = 0 as u32
+    result.unsupportedCount = 0 as u32
+    result.unauthorizedUnsafe = 0 as u32
+    result.todoStubs = 0 as u32
+    result.hardcodedAnswers = 0 as u32
+    result.deterministic = true
+    result.valid = false
+}
+
+export function porta_diff_init(result: *PortaDiffResult): void {
+    result.equal = false
+    result.inputMismatch = false
+    result.returnMismatch = false
+    result.errorMismatch = false
+    result.outputMismatch = false
+    result.effectsMismatch = false
+    result.dbDumpMismatch = false
+    result.clockMismatch = false
+    result.seedMismatch = false
+    result.mismatchCount = 0 as u32
+}
+
+export function porta_lift_init(result: *PortaLiftResult): void {
+    result.ready = false
+    result.lifted = false
+    result.fallbackCalls = 0 as u64
+    result.liveUnits = 0 as u32
+    result.blockedReason = 0 as u8
+}
 
 export function porta_unit_init(unit: *PortaUnit): void {
     unit.idLen = 0 as usize

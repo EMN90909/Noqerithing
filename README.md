@@ -16,11 +16,14 @@ for the Noqeri checked IR and for deterministic agent-generated tooling.
 ```text
 src/porta.noqeri              public package entry point
 src/porta_types.noqeri        bounded manifest, fixture, bridge, gate records
+src/porta_analyze.noqeri      deterministic source inventory and policy scan
 src/porta_nqon.noqeri         canonical NQON v1 codec
 src/porta_record.noqeri       deterministic observation/fixture recorder
+src/porta_diff.noqeri         field-by-field differential fixture comparison
 src/porta_bridge.noqeri       supported host ABI and driver policy
 src/porta_front_door.noqeri  shadow/live/fallback/lift state machine
 src/porta_gate.noqeri         parity + Mini-Miri + static verification gate
+src/porta_lift.noqeri         safe legacy-runtime removal gate
 src/porta_mcp.noqeri          shared MCP/CLI dispatch policy
 templates/                    thin host-language bridge examples
 skills.md                     instructions for AI agents
@@ -28,7 +31,9 @@ skills.md                     instructions for AI agents
 
 ## Migration lifecycle
 
-1. `analyze` identifies target units and writes `porta.nqon`.
+1. `analyze` identifies target units and writes `porta.nqon`. The bounded
+   analyzer also counts functions and entry points and records policy findings;
+   it never executes the legacy source.
 2. `record --from-tests` captures canonical `plan.nqon` fixtures. Use
    `--pin-clock`, `--pin-seed`, `--effects http,smtp`, and `--db-dump` when the
    target uses those effects.
@@ -39,7 +44,8 @@ skills.md                     instructions for AI agents
    bounds, UAF, unauthorized-unsafe, TODO-stub, and hard-coded-answer findings.
 5. `enable` is the only operation that can make a unit live. It is rejected if
    any gate predicate fails.
-6. `lift` disables the fallback only after observed fallback calls are zero.
+6. `lift` disables the fallback only after every unit is live and observed
+   fallback calls are zero. A manifest-only lift request is rejected.
 
 ## Canonical NQON
 

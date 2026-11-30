@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.diff
+
+import "porta_types.noqeri"
+
+function mark(result: *PortaDiffResult, mismatch: bool): void {
+    if mismatch { result.mismatchCount = result.mismatchCount + 1 as u32 }
+}
+
+export function porta_diff_fixtures(expected: *PortaFixture, actual: *PortaFixture, result: *PortaDiffResult): bool {
+    if result == null || expected == null || actual == null { return false }
+    porta_diff_init(result)
+    result.inputMismatch = !porta_equal(slice(&expected.input[0 as usize], expected.inputLen), slice(&actual.input[0 as usize], actual.inputLen))
+    result.returnMismatch = !porta_equal(slice(&expected.returnValue[0 as usize], expected.returnLen), slice(&actual.returnValue[0 as usize], actual.returnLen))
+    result.errorMismatch = !porta_equal(slice(&expected.thrownError[0 as usize], expected.thrownLen), slice(&actual.thrownError[0 as usize], actual.thrownLen))
+    result.outputMismatch = !porta_equal(slice(&expected.stdout[0 as usize], expected.stdoutLen), slice(&actual.stdout[0 as usize], actual.stdoutLen)) || !porta_equal(slice(&expected.stderr[0 as usize], expected.stderrLen), slice(&actual.stderr[0 as usize], actual.stderrLen))
+    result.effectsMismatch = !porta_equal(slice(&expected.effects[0 as usize], expected.effectsLen), slice(&actual.effects[0 as usize], actual.effectsLen))
+    result.dbDumpMismatch = !porta_equal(slice(&expected.dbDump[0 as usize], expected.dbDumpLen), slice(&actual.dbDump[0 as usize], actual.dbDumpLen))
+    result.clockMismatch = expected.hasPinnedClock != actual.hasPinnedClock || (expected.hasPinnedClock && expected.pinnedClock != actual.pinnedClock)
+    result.seedMismatch = expected.hasPinnedSeed != actual.hasPinnedSeed || (expected.hasPinnedSeed && expected.pinnedSeed != actual.pinnedSeed)
+    mark(result, result.inputMismatch)
+    mark(result, result.returnMismatch)
+    mark(result, result.errorMismatch)
+    mark(result, result.outputMismatch)
+    mark(result, result.effectsMismatch)
+    mark(result, result.dbDumpMismatch)
+    mark(result, result.clockMismatch)
+    mark(result, result.seedMismatch)
+    result.equal = result.mismatchCount == 0 as u32
+    return result.equal
+}
+
+export function porta_diff_manifest_unit(unit: *PortaUnit, diff: *PortaDiffResult): bool {
+    if unit == null || diff == null { return false }
+    porta_diff_init(diff)
+    diff.mismatchCount = unit.diffCount
+    diff.equal = unit.diffCount == 0 as u32 && unit.caseCount == unit.parityCases
+    return diff.equal
+}

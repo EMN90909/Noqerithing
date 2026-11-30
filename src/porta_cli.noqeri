@@ -14,6 +14,7 @@ export function porta_cli_record_code(): u8 { return porta_mcp_record() }
 export function porta_cli_bridge_code(): u8 { return porta_mcp_bridge() }
 export function porta_cli_gate_code(): u8 { return porta_mcp_gate() }
 export function porta_cli_enable_code(): u8 { return porta_mcp_enable() }
+export function porta_cli_lift_code(): u8 { return porta_mcp_lift() }
 
 export function porta_cli_run(operation: u8, manifest: *PortaManifest, result: *PortaGateResult): isize {
     return porta_mcp_dispatch(operation, manifest, result)

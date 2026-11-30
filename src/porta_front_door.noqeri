@@ -22,11 +22,28 @@ export function porta_front_door_set_fallback(frontDoor: *PortaFrontDoor, enable
 
 export function porta_front_door_promote(frontDoor: *PortaFrontDoor, unit: *PortaUnit): isize {
     if frontDoor == null || unit == null { return -1 as isize }
-    if unit.state != porta_state_shadow() as u8 || unit.killSwitch { return -2 as isize }
+    if unit.state != porta_state_shadow() as u8 { return -2 as isize }
     if frontDoor.shadowUnits == 0 as u32 { return -3 as isize }
     unit.state = porta_state_live() as u8
+    unit.killSwitch = false
     frontDoor.shadowUnits = frontDoor.shadowUnits - 1 as u32
     frontDoor.liveUnits = frontDoor.liveUnits + 1 as u32
+    return 0 as isize
+}
+
+export function porta_front_door_sync(frontDoor: *PortaFrontDoor, manifest: *PortaManifest): isize {
+    if frontDoor == null || manifest == null || manifest.unitCount > porta_manifest_capacity() { return -1 as isize }
+    frontDoor.liveUnits = 0 as u32
+    frontDoor.shadowUnits = 0 as u32
+    let index: usize = 0 as usize
+    while index < manifest.unitCount {
+        if manifest.units[index].state == porta_state_live() as u8 && !manifest.units[index].killSwitch {
+            frontDoor.liveUnits = frontDoor.liveUnits + 1 as u32
+        } else if manifest.units[index].state == porta_state_shadow() as u8 {
+            frontDoor.shadowUnits = frontDoor.shadowUnits + 1 as u32
+        }
+        index = index + 1 as usize
+    }
     return 0 as isize
 }
 
@@ -60,7 +77,9 @@ export function porta_front_door_route(unit: *PortaUnit, frontDoor: *PortaFrontD
 export function porta_front_door_kill(unit: *PortaUnit): isize {
     if unit == null { return -1 as isize }
     unit.killSwitch = true
-    if unit.state == porta_state_live() as u8 { unit.state = porta_state_shadow() as u8 }
+    if unit.state == porta_state_live() as u8 {
+        unit.state = porta_state_shadow() as u8
+    }
     return 0 as isize
 }
 

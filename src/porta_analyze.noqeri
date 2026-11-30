@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.analyze
+
+import "porta_types.noqeri"
+
+function byte_at(source: []u8, index: usize, expected: u8): bool {
+    return index < len(source) && source[index] == expected
+}
+
+function token_at(source: []u8, start: usize, token: []u8): bool {
+    if start + len(token) > len(source) { return false }
+    let index: usize = 0 as usize
+    while index < len(token) {
+        if source[start + index] != token[index] { return false }
+        index = index + 1 as usize
+    }
+    return true
+}
+
+function count_token(source: []u8, token: []u8): u32 {
+    let count: u32 = 0 as u32
+    let index: usize = 0 as usize
+    while index + len(token) <= len(source) {
+        if token_at(source, index, token) { count = count + 1 as u32 }
+        index = index + 1 as usize
+    }
+    return count
+}
+
+export function porta_analyze_source(source: []u8, result: *PortaAnalysis): bool {
+    if result == null { return false }
+    porta_analysis_init(result)
+    if len(source) == 0 as usize || len(source) > porta_source_max() { return false }
+    result.sourceBytes = len(source) as u32
+
+    let functionToken: [u8; 9] = [102 as u8,117 as u8,110 as u8,99 as u8,116 as u8,105 as u8,111 as u8,110 as u8,32 as u8]
+    let fnToken: [u8; 3] = [102 as u8,110 as u8,32 as u8]
+    let defToken: [u8; 4] = [100 as u8,101 as u8,102 as u8,32 as u8]
+    let funcToken: [u8; 5] = [102 as u8,117 as u8,110 as u8,99 as u8,32 as u8]
+    result.functionCount = count_token(source, slice(functionToken)) + count_token(source, slice(fnToken)) + count_token(source, slice(defToken)) + count_token(source, slice(funcToken))
+
+    let httpToken: [u8; 3] = [103 as u8,101 as u8,116 as u8]
+    let routeToken: [u8; 4] = [97 as u8,112 as u8,112 as u8,46 as u8]
+    result.entryPointCount = count_token(source, slice(httpToken)) + count_token(source, slice(routeToken))
+    result.targetUnits = result.functionCount + result.entryPointCount
+
+    let unsafeToken: [u8; 6] = [117 as u8,110 as u8,115 as u8,97 as u8,102 as u8,101 as u8]
+    let todoToken: [u8; 4] = [84 as u8,79 as u8,68 as u8,79 as u8]
+    let answerToken: [u8; 8] = [104 as u8,97 as u8,114 as u8,100 as u8,99 as u8,111 as u8,100 as u8,101 as u8]
+    let evalToken: [u8; 5] = [101 as u8,118 as u8,97 as u8,108 as u8,40 as u8]
+    let execToken: [u8; 5] = [101 as u8,120 as u8,101 as u8,99 as u8,40 as u8]
+    let randomToken: [u8; 5] = [114 as u8,97 as u8,110 as u8,100 as u8,111 as u8]
+    result.unauthorizedUnsafe = count_token(source, slice(unsafeToken))
+    result.todoStubs = count_token(source, slice(todoToken))
+    result.hardcodedAnswers = count_token(source, slice(answerToken))
+    result.unsupportedCount = count_token(source, slice(evalToken)) + count_token(source, slice(execToken))
+    result.deterministic = count_token(source, slice(randomToken)) == 0 as u32
+    result.valid = result.sourceBytes > 0 as u32
+    return result.valid
+}
+
+export function porta_analysis_policy_clean(result: *PortaAnalysis): bool {
+    if result == null || !result.valid { return false }
+    return result.unauthorizedUnsafe == 0 as u32 && result.todoStubs == 0 as u32 && result.hardcodedAnswers == 0 as u32
+}
