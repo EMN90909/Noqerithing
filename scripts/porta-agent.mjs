@@ -32,8 +32,9 @@ function packageSignals(root) {
 export function classifyPath(path, signals = {}) {
   const lower = path.toLowerCase();
   const ext = extname(lower);
-  if (signals.next || lower.includes("next.config.")) return "nextjs";
-  if (signals.sveltekit || ext === ".svelte" || lower.includes("svelte.config.")) return "sveltekit";
+  const appLike = /(^|\/)(app|pages|src|components|lib|routes|server|api)(\/|$)/.test(lower);
+  if ((signals.next && appLike && [".ts", ".tsx", ".js", ".jsx"].includes(ext)) || lower.includes("next.config.")) return "nextjs";
+  if ((signals.sveltekit && appLike) || ext === ".svelte" || lower.includes("svelte.config.")) return "sveltekit";
   if (ext === ".tsx" || ext === ".jsx") return "react";
   if (ext === ".py") return "python";
   if (ext === ".rs") return "rust";
@@ -107,10 +108,10 @@ function selfTest() {
   const cases = new Map([
     ["app.py", "python"], ["api.ts", "typescript"], ["App.tsx", "react"],
     ["main.rs", "rust"], ["main.go", "golang"], ["main.zig", "zig"],
-    ["index.html", "html"], ["next.config.js", "nextjs"],
-    ["server.mjs", "nodejs"], ["src/routes/+page.svelte", "sveltekit"],
+    ["index.html", "html"], ["next.config.js", "nextjs"], ["app/page.tsx", "nextjs"],
+    ["scripts/server.mjs", "nodejs"], ["src/routes/+page.svelte", "sveltekit"],
   ]);
-  for (const [path, expected] of cases) if (classifyPath(path, { next: path.startsWith("next"), sveltekit: path.includes("svelte") }) !== expected) return false;
+  for (const [path, expected] of cases) if (classifyPath(path, { next: expected === "nextjs", sveltekit: expected === "sveltekit" }) !== expected) return false;
   return true;
 }
 
