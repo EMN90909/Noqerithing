@@ -7,6 +7,8 @@ const required = [
   "src/porta.noqeri",
   "src/porta_types.noqeri",
   "src/porta_analyze.noqeri",
+  "src/porta_language.noqeri",
+  "src/porta_convert.noqeri",
   "src/porta_nqon.noqeri",
   "src/porta_record.noqeri",
   "src/porta_diff.noqeri",
@@ -19,25 +21,28 @@ const required = [
   "tests/porta_smoke.noqeri",
   "tests/porta_engine.noqeri",
   "tests/porta_complete.noqeri",
+  "tests/porta_conversion.noqeri",
+  "scripts/porta-agent.mjs",
   "templates/porta_abi.h",
 ];
 for (const relative of required) {
   if (!existsSync(join(root, relative))) throw new Error(`missing Porta file: ${relative}`);
 }
 
-for (const language of ["python", "typescript", "react", "golang", "rust", "zig"]) {
+for (const language of ["python", "typescript", "react", "golang", "rust", "zig", "html", "nextjs", "nodejs", "javascript", "sveltekit", "vue", "css"]) {
   const directory = join(root, "templates", language);
-  const files = readdirSync(directory).filter(file => file.includes("porta_bridge"));
+  const contractOnly = ["html", "css", "vue"].includes(language);
+  const files = readdirSync(directory).filter(file => contractOnly ? (file.includes("porta_contract") || file.includes("porta_bridge")) : file.includes("porta_bridge"));
   if (files.length !== 1) throw new Error(`missing ${language} bridge template`);
   const source = readFileSync(join(directory, files[0]), "utf8");
-  if (!source.includes("noqeri_free") && !(language === "react" && source.includes("callPorta"))) {
+  if (!contractOnly && !source.includes("noqeri_free") && !(language === "react" && source.includes("callPorta")) && !(language === "nextjs" && source.includes("callPorta")) && !(language === "sveltekit" && source.includes("callPorta")) && !(language === "javascript" && source.includes("callPorta"))) {
     throw new Error(`${language} bridge does not release ABI memory`);
   }
 }
 
 const compiler = process.env.NOQERI_COMPILER;
 if (compiler) {
-  for (const test of ["tests/porta_smoke.noqeri", "tests/porta_engine.noqeri", "tests/porta_complete.noqeri"]) {
+  for (const test of ["tests/porta_smoke.noqeri", "tests/porta_engine.noqeri", "tests/porta_complete.noqeri", "tests/porta_conversion.noqeri"]) {
     for (const command of ["check", "run"]) {
       const result = spawnSync(compiler, [command, join(root, test)], { encoding: "utf8" });
       process.stdout.write(result.stdout ?? "");

@@ -2,9 +2,10 @@
 module noqeri.porta.bridge
 
 import "porta_types.noqeri"
+import "porta_language.noqeri"
 
 export function porta_bridge_language_valid(language: u8): bool {
-    return language >= porta_language_python() && language <= porta_language_zig()
+    return porta_language_valid(language)
 }
 
 export function porta_bridge_spec_init(spec: *PortaBridgeSpec, language: u8): void {
@@ -38,7 +39,7 @@ export function porta_bridge_template_id(language: u8): u8 {
 }
 
 export function porta_bridge_requires_koffi(language: u8): bool {
-    return language == porta_language_typescript() || language == porta_language_react()
+    return language == porta_language_typescript() || language == porta_language_react() || language == porta_language_nextjs() || language == porta_language_nodejs() || language == porta_language_sveltekit()
 }
 
 export function porta_bridge_requires_ctypes(language: u8): bool {
@@ -51,4 +52,10 @@ export function porta_bridge_requires_cgo(language: u8): bool {
 
 export function porta_bridge_requires_native_ffi(language: u8): bool {
     return language == porta_language_rust() || language == porta_language_zig()
+}
+
+export function porta_bridge_is_browser_contract(language: u8): bool {
+    let profile: PortaLanguageProfile
+    if !porta_language_profile(language, &profile) { return false }
+    return profile.browserRuntime
 }

@@ -6,9 +6,13 @@ Preserve behavior first; improve architecture only after parity is proven.
 
 ## Supported source projects
 
-`python`, `typescript`, `javascript`, `react`, `rust`, `golang`, and `zig`.
+`python`, `typescript`, `javascript`, `react`, `rust`, `golang`, `zig`, `html`,
+`css`, `vue`, `nextjs`, `nodejs`, and `sveltekit`.
 Normalize `javascript` to the TypeScript bridge policy, and normalize `react`
-to TypeScript plus the React adapter.
+to TypeScript plus the React adapter. Normalize Next.js and SvelteKit as
+full-stack profiles: browser/UI units and server/action units must be ported
+separately. HTML/CSS/Vue are native-web document contracts, not native-library
+FFI calls.
 
 ## Required agent loop
 
@@ -16,32 +20,35 @@ to TypeScript plus the React adapter.
    tests, I/O, clocks, randomness, HTTP/SMTP calls, database boundaries,
    generated code, and deployment commands. Do not edit until the inventory is
    recorded.
-2. Run the bounded source analyzer over each candidate file. Record the source
+2. Run `node scripts/porta-agent.mjs analyze <project> --write` to inventory the
+   whole project. It recognizes frontend, backend, and full-stack profiles and
+   writes every discovered unit as `legacy` with `requires_agent_port=on`.
+3. Run the bounded source analyzer over each candidate file. Record the source
    byte count, function/entry-point inventory, unsupported dynamic execution,
    unsafe, TODO, and hard-coded-answer findings. Analysis is evidence, not a
    claim that the file has been migrated.
-3. Split the system into target units. A unit must have a stable ID, legacy
+4. Split the system into target units. A unit must have a stable ID, legacy
    source path, Noqeri target path, lifecycle state, kill switch, and recorded
    case count. Prefer one endpoint, job, command, or pure function per unit.
-4. Run `porta analyze` and commit the resulting manifest as `porta.nqon`.
-5. Run `porta record --from-tests`. Pin time and RNG for any test that uses
+5. Run `porta analyze` and commit the resulting manifest as `porta.nqon`.
+6. Run `porta record --from-tests`. Pin time and RNG for any test that uses
    them. Replace HTTP, SMTP, and external services with local stand-ins. Dump
    database state before and after a case when persistence is involved.
-6. Port one unit at a time to Noqeri. Use explicit buffer capacities at the
+7. Port one unit at a time to Noqeri. Use explicit buffer capacities at the
    boundary. Keep unsafe blocks out of generated code; if an unsafe block is
    unavoidable, stop and report it for review.
-7. Generate the bridge for the original language. It must serialize input to
+8. Generate the bridge for the original language. It must serialize input to
    NQON, call `NqonSlice`, deserialize the output, and release the returned
    pointer with `noqeri_free(ptr, len)` even when decoding fails.
-8. Run shadow traffic through the Noqeri front-door. Compare return values,
+9. Run shadow traffic through the Noqeri front-door. Compare return values,
    thrown errors, stdout/stderr, effects, database snapshots, and pinned clock/
    seed values. A mismatch is a diff, not a warning.
-9. Run `porta gate`. Do not call `enable` unless all recorded cases pass and
+10. Run `porta gate`. Do not call `enable` unless all recorded cases pass and
    all security counters are zero.
-10. Promote a verified unit from `shadow` to `live` while leaving the kill
+11. Promote a verified unit from `shadow` to `live` while leaving the kill
    switch available. Monitor fallback calls. Only `lift` after fallback is
    observed at zero.
-11. Run `porta lift` only when every target unit is live and fallback calls are
+12. Run `porta lift` only when every target unit is live and fallback calls are
    zero. Repeat until the legacy runtime is removed. Update the manifest and tests
     in the same change as every promotion.
 

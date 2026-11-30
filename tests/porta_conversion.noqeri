@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+import "../src/porta_types.noqeri"
+import "../src/porta_language.noqeri"
+import "../src/porta_convert.noqeri"
+import "../src/porta_bridge.noqeri"
+
+function conversionSmoke(): int {
+    let source: [u8; 9] = [102 as u8,117 as u8,110 as u8,99 as u8,116 as u8,105 as u8,111 as u8,110 as u8,32 as u8]
+    let plan: PortaConversionPlan
+    if !porta_convert_prepare(slice(source), porta_language_html(), &plan) { return 1 }
+    if !plan.complete || plan.frontendUnits == 0 as u32 || plan.backendUnits != 0 as u32 { return 2 }
+    if porta_convert_ready(&plan) { return 3 }
+    plan.requiresAgentPort = false
+    if !porta_convert_ready(&plan) { return 4 }
+
+    let profile: PortaLanguageProfile
+    if !porta_language_profile(porta_language_nextjs(), &profile) || !profile.frontend || !profile.backend || !profile.serverRuntime { return 5 }
+    if !porta_language_profile(porta_language_sveltekit(), &profile) || !profile.frontend || !profile.backend { return 6 }
+    if !porta_language_profile(porta_language_nodejs(), &profile) || profile.frontend || !profile.backend { return 7 }
+    if porta_bridge_requires_koffi(porta_language_nextjs()) == false || porta_bridge_requires_koffi(porta_language_sveltekit()) == false { return 8 }
+    if porta_bridge_is_browser_contract(porta_language_html()) == false { return 9 }
+    if porta_bridge_is_browser_contract(porta_language_nodejs()) { return 10 }
+
+    let index: u8 = porta_language_python()
+    while index <= porta_language_max() {
+        if !porta_language_valid(index) { return 11 }
+        index = index + 1 as u8
+    }
+
+    let forbidden: [u8; 4] = [84 as u8,79 as u8,68 as u8,79 as u8]
+    if !porta_convert_prepare(slice(forbidden), porta_language_typescript(), &plan) { return 12 }
+    if plan.complete || plan.policyFindings == 0 as u32 { return 13 }
+    return 0
+}
+
+if conversionSmoke() == 0 { print("PORTA_CONVERSION_PASS") } else { print("PORTA_CONVERSION_FAIL") }

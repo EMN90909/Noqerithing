@@ -6,6 +6,8 @@ module noqeri.porta
 
 import "porta_types.noqeri"
 import "porta_analyze.noqeri"
+import "porta_language.noqeri"
+import "porta_convert.noqeri"
 import "porta_nqon.noqeri"
 import "porta_bridge.noqeri"
 import "porta_record.noqeri"
@@ -20,7 +22,7 @@ export function portaSourceValid(bytes: usize): bool { return bytes > 0 as usize
 export function portaMigrationPhaseValid(phase: int): bool { return phase >= porta_state_legacy() && phase <= porta_state_live() }
 export function portaNeedsReview(unsafeCount: usize): bool { return unsafeCount > 0 as usize }
 
-export function porta_version(): u32 { return 3 as u32 }
+export function porta_version(): u32 { return 4 as u32 }
 
 export function porta_lifecycle_complete(manifest: *PortaManifest, frontDoor: *PortaFrontDoor): bool {
     if manifest == null || frontDoor == null { return false }

@@ -17,6 +17,8 @@ for the Noqeri checked IR and for deterministic agent-generated tooling.
 src/porta.noqeri              public package entry point
 src/porta_types.noqeri        bounded manifest, fixture, bridge, gate records
 src/porta_analyze.noqeri      deterministic source inventory and policy scan
+src/porta_language.noqeri     normalized frontend/backend language profiles
+src/porta_convert.noqeri      fail-closed conversion preparation gate
 src/porta_nqon.noqeri         canonical NQON v1 codec
 src/porta_record.noqeri       deterministic observation/fixture recorder
 src/porta_diff.noqeri         field-by-field differential fixture comparison
@@ -25,13 +27,16 @@ src/porta_front_door.noqeri  shadow/live/fallback/lift state machine
 src/porta_gate.noqeri         parity + Mini-Miri + static verification gate
 src/porta_lift.noqeri         safe legacy-runtime removal gate
 src/porta_mcp.noqeri          shared MCP/CLI dispatch policy
+scripts/porta-agent.mjs       project inventory and migration-plan generator
 templates/                    thin host-language bridge examples
 skills.md                     instructions for AI agents
 ```
 
 ## Migration lifecycle
 
-1. `analyze` identifies target units and writes `porta.nqon`. The bounded
+1. `porta-agent.mjs analyze <project> --write` inventories mixed frontend and
+   backend files without executing them. Every discovered unit remains legacy.
+2. `analyze` identifies target units and writes `porta.nqon`. The bounded
    analyzer also counts functions and entry points and records policy findings;
    it never executes the legacy source.
 2. `record --from-tests` captures canonical `plan.nqon` fixtures. Use
@@ -59,10 +64,15 @@ prevents a permissive decoder from hiding a migration regression.
 
 ## Host languages
 
-The supported language IDs are Python, TypeScript/JavaScript, React, Rust, Go,
-and Zig. The reference templates cover the required Python `ctypes`,
-TypeScript/JavaScript `koffi`, and Go `cgo` paths, with Rust/Zig native FFI and
-a React-friendly TypeScript adapter included for agent-generated applications.
+The supported language profiles are Python, TypeScript/JavaScript, React, Rust,
+Go, Zig, HTML, CSS, Vue, Next.js, Node.js, and SvelteKit. The reference
+templates cover Python `ctypes`, TypeScript/JavaScript/Node.js `koffi`, Go
+`cgo`, Rust/Zig native FFI, React/Next.js/SvelteKit server actions, and native
+HTML/CSS/Vue document contracts.
+
+The conversion planner is deliberately fail-closed: inventory and analysis do
+not equal conversion. An agent must implement each Noqeri target, record its
+fixtures, and pass the gate before `requires_agent_port` can be cleared.
 
 The C ABI expected by the templates is:
 
