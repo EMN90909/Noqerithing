@@ -138,6 +138,32 @@ record PortaLiftResult {
     blockedReason: u8
 }
 
+record PortaLanguageProfile {
+    language: u8
+    family: u8
+    frontend: bool
+    backend: bool
+    browserRuntime: bool
+    serverRuntime: bool
+    bridgeRequired: bool
+    nativeWebTarget: bool
+}
+
+record PortaConversionPlan {
+    language: u8
+    sourceBytes: u32
+    targetUnits: u32
+    frontendUnits: u32
+    backendUnits: u32
+    unsupportedConstructs: u32
+    policyFindings: u32
+    profileValid: bool
+    sourceAnalyzed: bool
+    bridgeReady: bool
+    complete: bool
+    requiresAgentPort: bool
+}
+
 export function porta_source_max(): usize { return 9437184 as usize }
 export function porta_manifest_capacity(): usize { return 64 as usize }
 export function porta_fixture_capacity(): usize { return 4096 as usize }
@@ -152,6 +178,30 @@ export function porta_language_react(): u8 { return 3 as u8 }
 export function porta_language_rust(): u8 { return 4 as u8 }
 export function porta_language_golang(): u8 { return 5 as u8 }
 export function porta_language_zig(): u8 { return 6 as u8 }
+export function porta_language_html(): u8 { return 7 as u8 }
+export function porta_language_nextjs(): u8 { return 8 as u8 }
+export function porta_language_nodejs(): u8 { return 9 as u8 }
+export function porta_language_sveltekit(): u8 { return 10 as u8 }
+export function porta_language_javascript(): u8 { return 11 as u8 }
+export function porta_language_css(): u8 { return 12 as u8 }
+export function porta_language_vue(): u8 { return 13 as u8 }
+
+export function porta_language_max(): u8 { return porta_language_vue() }
+
+export function porta_conversion_plan_init(plan: *PortaConversionPlan): void {
+    plan.language = 0 as u8
+    plan.sourceBytes = 0 as u32
+    plan.targetUnits = 0 as u32
+    plan.frontendUnits = 0 as u32
+    plan.backendUnits = 0 as u32
+    plan.unsupportedConstructs = 0 as u32
+    plan.policyFindings = 0 as u32
+    plan.profileValid = false
+    plan.sourceAnalyzed = false
+    plan.bridgeReady = false
+    plan.complete = false
+    plan.requiresAgentPort = true
+}
 
 export function porta_analysis_reason_none(): u8 { return 0 as u8 }
 export function porta_analysis_reason_empty(): u8 { return 1 as u8 }

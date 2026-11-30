@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.convert
+
+import "porta_types.noqeri"
+import "porta_analyze.noqeri"
+import "porta_language.noqeri"
+
+export function porta_convert_prepare(source: []u8, language: u8, plan: *PortaConversionPlan): bool {
+    if plan == null { return false }
+    porta_conversion_plan_init(plan)
+    let profile: PortaLanguageProfile
+    if !porta_language_profile(language, &profile) { return false }
+    let analysis: PortaAnalysis
+    if !porta_analyze_source(source, &analysis) { return false }
+    plan.language = language
+    plan.sourceBytes = analysis.sourceBytes
+    plan.targetUnits = analysis.targetUnits
+    plan.frontendUnits = 0 as u32
+    plan.backendUnits = 0 as u32
+    if profile.frontend { plan.frontendUnits = analysis.targetUnits }
+    if profile.backend { plan.backendUnits = analysis.targetUnits }
+    plan.unsupportedConstructs = analysis.unsupportedCount
+    plan.policyFindings = analysis.unauthorizedUnsafe + analysis.todoStubs + analysis.hardcodedAnswers
+    plan.profileValid = true
+    plan.sourceAnalyzed = analysis.valid
+    plan.bridgeReady = !profile.bridgeRequired || porta_language_valid(language)
+    plan.complete = plan.profileValid && plan.sourceAnalyzed && plan.unsupportedConstructs == 0 as u32 && plan.policyFindings == 0 as u32
+    // Preparation is not semantic conversion. An agent must still implement
+    // and test the Noqeri target unit before the gate can enable it.
+    plan.requiresAgentPort = true
+    return true
+}
+
+export function porta_convert_ready(plan: *PortaConversionPlan): bool {
+    if plan == null { return false }
+    return plan.complete && plan.bridgeReady && plan.requiresAgentPort == false
+}

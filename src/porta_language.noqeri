@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+module noqeri.porta.language
+
+import "porta_types.noqeri"
+
+export function porta_language_valid(language: u8): bool {
+    return language >= porta_language_python() && language <= porta_language_max()
+}
+
+export function porta_language_profile(language: u8, profile: *PortaLanguageProfile): bool {
+    if profile == null || !porta_language_valid(language) { return false }
+    profile.language = language
+    profile.family = 1 as u8
+    profile.frontend = false
+    profile.backend = false
+    profile.browserRuntime = false
+    profile.serverRuntime = false
+    profile.bridgeRequired = true
+    profile.nativeWebTarget = false
+    if language == porta_language_python() || language == porta_language_rust() || language == porta_language_golang() || language == porta_language_zig() {
+        profile.backend = true
+        profile.serverRuntime = true
+    } else if language == porta_language_html() || language == porta_language_css() {
+        profile.family = 2 as u8
+        profile.frontend = true
+        profile.browserRuntime = true
+        profile.bridgeRequired = false
+        profile.nativeWebTarget = true
+    } else if language == porta_language_react() || language == porta_language_nextjs() || language == porta_language_sveltekit() || language == porta_language_vue() {
+        profile.family = 2 as u8
+        profile.frontend = true
+        profile.browserRuntime = true
+        profile.nativeWebTarget = true
+        if language == porta_language_nextjs() || language == porta_language_sveltekit() {
+            profile.backend = true
+            profile.serverRuntime = true
+        }
+    } else if language == porta_language_typescript() || language == porta_language_javascript() || language == porta_language_nodejs() {
+        profile.backend = true
+        profile.serverRuntime = true
+        if language != porta_language_nodejs() { profile.frontend = true; profile.browserRuntime = true }
+    }
+    return true
+}
+
+export function porta_language_bridge_required(language: u8): bool {
+    let profile: PortaLanguageProfile
+    if !porta_language_profile(language, &profile) { return false }
+    return profile.bridgeRequired
+}
+
+export function porta_language_native_target(language: u8): bool {
+    let profile: PortaLanguageProfile
+    if !porta_language_profile(language, &profile) { return false }
+    return profile.nativeWebTarget
+}
