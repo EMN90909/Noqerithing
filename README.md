@@ -1,4 +1,4 @@
-# Noqerithing / `noqeri/porta`
+# Porta`
 
 Noqerithing is Noqeri's version of a whole-project migration tool: a checked,
 incremental path from Python, TypeScript/JavaScript, React, Rust, Go, or Zig to
